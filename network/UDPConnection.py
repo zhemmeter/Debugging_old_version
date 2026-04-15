@@ -24,5 +24,5 @@ class UDPConnection:
 
     #only for MotorValues
     def send(self, data):
-        bytes_to_send = data.to_bytes
+        bytes_to_send = data.to_bytes()
         self.send_socket.sendto(bytes_to_send, self.send_address)

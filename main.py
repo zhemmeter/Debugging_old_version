@@ -1,6 +1,7 @@
 import GUI.interface_gui as interface_gui
 import sys
 import time
+import struct
 
 from datetime import datetime
 from PyQt6.QtWidgets import QApplication, QMainWindow
@@ -8,6 +9,7 @@ from PyQt6.QtCore import QTimer
 from network.UDPConnection import UDPConnection
 from network.ProcessData import process_data_guessing, save_data_to_csv
 from GUI.interface_gui import MainWindow
+from network.MotorValues import MotorValues
 
 print("Initializing UDP Connections")
 receiveIPAdresse = "172.22.11.1"
@@ -25,10 +27,52 @@ connections = {
 
 
 print("UDP Connections initialized:")
+print(f"Sending to Mode-Port: {sendIPAdresse}:62013")
+print(f"Sending to MotorValues-Port: {sendIPAdresse}:62019")
 
-app_window = None
+mode_conn = connections["mode"]
+motor_conn = connections["motorValues"]
+#app_window = None
 
-def process_safety_loop(connections, progress_signal=None, result_signal=None):
+try:
+    print("Sending MODE: RUN (2.0f)")
+    run_mode_bytes = struct.pack('<f', 2.0)  # Pack the float value 2.0 into bytes
+    mode_conn.send_socket.sendto(run_mode_bytes, mode_conn.send_address)
+    print("MODE sent successfully.")
+
+    time.sleep(0.5)  # Short delay to ensure the message is sent before starting the GUI
+
+    # Sending MotorValues
+    counter = 0
+    print("\n Starting to send MotorValues...")
+
+    while True:
+        motor_data = MotorValues()
+        motor_data.positionLinear = 10.0 + (counter * 0.1)  # Example changing value
+        motor_data.positionRotatory = 0.0 
+        motor_data.positionFlexion = 0.0
+
+        #Send the MotorValues object
+        motor_conn.send(motor_data)
+        print(f"Sent MotorValues: positionLinear={motor_data.positionLinear:.2f}")
+
+        counter += 1
+        time.sleep(1)  # Send every 1 second
+
+except KeyboardInterrupt:
+    print("\n\n=== Test stopped ===")
+
+    mode_conn.close()
+    motor_conn.close()
+
+except Exception as e:
+    print(f"An error occurred: {e}")
+    mode_conn.close()
+    motor_conn.close()
+    sys.exit(1)
+
+
+"""def process_safety_loop(connections, progress_signal=None, result_signal=None):
     print("--- THREAD GESTARTET ---")
     
     if progress_signal is None or result_signal is None:
@@ -97,6 +141,7 @@ def process_safety_loop(connections, progress_signal=None, result_signal=None):
     except Exception as e:
         result_signal.emit((row, "Thread_Error", (255, 0, 0), f"Error in safety check thread: {str(e)}"))  # Update status to "Thread_Error" with red background and error message
 
+"""
 """try:
     while True:
         for name, conn in connections.items():
@@ -111,7 +156,7 @@ def process_safety_loop(connections, progress_signal=None, result_signal=None):
 
 except KeyboardInterrupt:
     print("\n\n=== Datensammlung gestoppt ===")
-    print("Daten wurden in 'udp_training_data.csv' gespeichert.")"""
+    print("Daten wurden in 'udp_training_data.csv' gespeichert.")
     
 if __name__ == "__main__":
     print("Starting Application...")
@@ -131,4 +176,4 @@ if __name__ == "__main__":
     QTimer.singleShot(1000, lambda: window.start_safety_check(connections, process_safety_loop))
 
     print("Starting Event-Loop...")
-    sys.exit(app.exec())
+    sys.exit(app.exec())"""
